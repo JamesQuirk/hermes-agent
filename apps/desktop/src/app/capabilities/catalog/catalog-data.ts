@@ -65,9 +65,27 @@ const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filt
 
 const IMAGE_HOSTS = new Set(['raw.githubusercontent.com', 'github.com'])
 
-// URL.parse, not `new URL` in try/catch: most skill rows carry no repo or docs
-// URL, and 200k thrown TypeErrors cost ~0.7s of main thread per catalog load.
-const parseUrl = (value: unknown) => URL.parse(text(value))
+// `URL.parse` is ES2024 (Safari 18+): WebKit before it has no such method, and an
+// unguarded call throws a TypeError that takes the whole Hermes Market pane down with
+// it. Probe per call — a typeof test is free next to the parse — and keep the `new URL`
+// fallback behind a non-empty check: most skill rows carry no repo or docs URL, and the
+// 200k thrown TypeErrors this replaces cost ~0.7s of main thread per catalog load.
+const parseUrl = (value: unknown) => {
+  const raw = text(value)
+
+  if (!raw) {
+    return null
+  }
+  if (typeof URL.parse === 'function') {
+    return URL.parse(raw)
+  }
+
+  try {
+    return new URL(raw)
+  } catch {
+    return null
+  }
+}
 
 /** Mirrors scripts/validate_plugin_catalog.py: https on a GitHub host, else no image. */
 export function catalogImageUrl(value: unknown): string | null {
