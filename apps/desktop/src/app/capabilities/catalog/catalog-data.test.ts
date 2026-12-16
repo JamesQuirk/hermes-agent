@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { fetchCatalog, parseCatalog } from './catalog-data'
+import { catalogImageUrl, fetchCatalog, parseCatalog } from './catalog-data'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -141,5 +141,30 @@ describe('public catalog data', () => {
 
   it('rejects a non-catalog response instead of treating an error payload as an empty catalog', () => {
     expect(() => parseCatalog('skills', { error: 'Service unavailable' })).toThrow('Invalid catalog response')
+  })
+})
+
+describe('catalog URL parsing on a runtime that lacks URL.parse', () => {
+  const image = 'https://raw.githubusercontent.com/o/r/abc/banner.png'
+
+  it('falls back to new URL instead of throwing the whole Market pane away', () => {
+    const original = URL.parse
+    // The point of the test: WebKit before Safari 18 has no ES2024 `URL.parse`.
+    // @ts-expect-error assigning undefined is exactly the runtime this guards against.
+    URL.parse = undefined
+
+    try {
+      const [entry] = parseCatalog('plugins', [
+        { name: 'x', tier: 'community', repo: 'https://github.com/o/r', sha: 'a'.repeat(40), version: '1.4.0', image }
+      ])
+
+      expect(entry.imageUrl).toBe(image)
+      expect(catalogImageUrl(image)).toBe(image)
+      expect(catalogImageUrl('https://cdn.example.com/banner.png')).toBeNull()
+      expect(catalogImageUrl('not a url')).toBeNull()
+      expect(catalogImageUrl(undefined)).toBeNull()
+    } finally {
+      URL.parse = original
+    }
   })
 })
