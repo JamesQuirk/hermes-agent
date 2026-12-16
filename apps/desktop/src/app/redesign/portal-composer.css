@@ -838,10 +838,28 @@
   border-color: var(--portal-stroke-field) !important;
 }
 
-/* Clip without creating a scroll container, so focus/scroll-into-view cannot shift the card's rows. */
+/* Size to the draft, never to the row. As a stretched item in the card's grid this wrapper took a
+   definite height and clipped every wrapped line after the first, so the card could not grow past
+   one line while focus insisted the editor was two. `height: auto` lets it take its content; the
+   card's own `overflow: hidden` still clips to the rounded corners, so this wrapper needs no clip
+   of its own and must not become a scroll container — that is what shifted the card's rows on
+   focus. The editor keeps its own `max-height` and scrolls, so the card stops growing at
+   `--composer-input-max-height` and the draft scrolls inside it. */
 :root[data-shell='portal'] [data-portal-composer] [data-slot='composer-fade'] {
-  min-height: 0;
-  overflow: clip;
+  height: auto;
+  min-height: var(--composer-input-min-height, 1.625rem);
+  align-self: start;
+  overflow: visible;
+}
+
+/* The card's own template is `auto 1fr` (grid-rows-[auto_1fr] on the element): once a definite
+   height is in play the flexible row resolves to the leftover — one line — and clips the wrapped
+   draft however tall the wrapper is. Both rows take their content instead; the editor's own
+   max-height is what caps the card, not a leftover track. */
+:root[data-shell='portal'] [data-portal-composer] [data-slot='composer-surface'] {
+  height: auto;
+  align-content: start;
+  grid-template-rows: auto auto;
 }
 
 /* The editor's own placeholder stands down: the cycling headline is a separate, aria-hidden
